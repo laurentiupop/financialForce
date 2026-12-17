@@ -90,3 +90,8 @@ Everything is set in [Roboto](https://github.com/googlefonts/roboto) (SIL Open F
 ## Tests
 
     node test/unit.mjs
+
+## License
+
+Copyright (c) 2026 laurentiupop. All rights reserved. See [LICENSE](LICENSE).
+The bundled Roboto font files in `fonts/` are separate and licensed under the SIL Open Font License 1.1 ([fonts/LICENSE.txt](fonts/LICENSE.txt)).
