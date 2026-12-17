@@ -1,12 +1,14 @@
 // Tiny IndexedDB wrapper. All data stays in the browser.
-const STORES = ['transactions', 'budgets', 'holdings', 'notes'];
+export const STORES = ['transactions', 'budgets', 'holdings', 'notes', 'goals'];
 let dbp;
 
 function open() {
   return (dbp ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open('finrag', 1);
+    const r = indexedDB.open('finrag', 2); // v2 adds "goals"
     r.onupgradeneeded = () => {
-      for (const s of STORES) r.result.createObjectStore(s, { keyPath: 'id', autoIncrement: true });
+      for (const s of STORES) {
+        if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id', autoIncrement: true });
+      }
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
@@ -43,6 +45,12 @@ export async function bulkAdd(store, items) {
 export async function remove(store, id) {
   const db = await open();
   return wrap(db.transaction(store, 'readwrite').objectStore(store).delete(id));
+}
+
+export async function removeWhere(store, pred) {
+  let n = 0;
+  for (const it of await all(store)) if (pred(it)) { await remove(store, it.id); n++; }
+  return n;
 }
 
 export async function clearAll() {

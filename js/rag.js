@@ -1,11 +1,12 @@
 // Local RAG: turn the user's data into text documents, index with BM25, retrieve top-k.
-// Aggregate documents (monthly/category totals, portfolio summary) exist because
-// plain row retrieval cannot answer "how much did I spend on X" questions.
+// Aggregate documents (monthly/category totals, portfolio summary, recurring charges, goals)
+// exist because plain row retrieval cannot answer "how much did I spend on X" questions.
+import { recurring } from './insights.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const monthOf = (d) => d.slice(0, 7);
 
-export function buildDocs({ transactions, budgets, holdings, notes }, cur) {
+export function buildDocs({ transactions, budgets, holdings, notes, goals = [] }, cur) {
   const docs = [];
   const add = (kind, text, boost = 0) => docs.push({ id: docs.length, kind, text, boost });
 
@@ -38,19 +39,28 @@ export function buildDocs({ transactions, budgets, holdings, notes }, cur) {
 
   for (const b of budgets) add('budget', `Budget: category ${b.category} monthly limit ${b.monthly} ${cur}.`);
 
+  for (const r of recurring(transactions)) {
+    add('recurring', `Recurring monthly charge: ${r.name}, about ${r.amount} ${cur} per month (${r2(r.amount * 12)} ${cur} per year), category ${r.category}, seen in ${r.months} months.`, 0.7);
+  }
+
+  for (const g of goals) {
+    add('goal', `Savings goal "${g.name}": target ${g.target} ${cur}, saved so far ${g.saved} ${cur} (${g.target ? r2((g.saved / g.target) * 100) : 0}%)${g.deadline ? `, deadline ${g.deadline}` : ''}.`, 0.7);
+  }
+
   let value = 0, cost = 0;
   const byType = new Map();
   for (const h of holdings) {
     const v = h.qty * h.price, c = h.qty * h.cost;
     value += v; cost += c;
     byType.set(h.type, (byType.get(h.type) ?? 0) + v);
-    add('holding', `Holding ${h.symbol} (${h.name || h.symbol}), type ${h.type}: ${h.qty} units, avg cost ${h.cost} ${cur}, last price ${h.price} ${cur}, ` +
+    add('holding', `Holding ${h.symbol} (${h.name || h.symbol}), type ${h.type}: ${h.qty} units, avg cost ${h.cost} ${cur}, last price ${h.price} ${cur}${h.priceDate ? ` (as of ${h.priceDate})` : ''}, ` +
       `value ${r2(v)} ${cur}, unrealised P/L ${r2(v - c)} ${cur} (${c ? r2(((v - c) / c) * 100) : 0}%).`);
   }
   if (holdings.length) {
     add('portfolio-summary',
       `Portfolio summary: total value ${r2(value)} ${cur}, cost basis ${r2(cost)} ${cur}, unrealised P/L ${r2(value - cost)} ${cur} (${cost ? r2(((value - cost) / cost) * 100) : 0}%). ` +
-      `Allocation by type: ${[...byType].map(([t, v]) => `${t} ${value ? r2((v / value) * 100) : 0}%`).join(', ')}. Prices are entered manually and may be stale.`, 1);
+      `Allocation by type: ${[...byType].map(([t, v]) => `${t} ${value ? r2((v / value) * 100) : 0}%`).join(', ')}. ` +
+      `Largest holding weights: ${holdings.map((h) => [h.symbol, value ? (h.qty * h.price) / value : 0]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, w]) => `${s} ${r2(w * 100)}%`).join(', ')}. Prices are entered manually and may be stale.`, 1);
   }
 
   for (const n of notes) {

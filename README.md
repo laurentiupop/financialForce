@@ -1,19 +1,38 @@
-# Finance RAG
+# Ledgerlight
 
-Browser app for budgeting and tracking personal investments, with an LLM assistant that answers from your own data (RAG).
+A browser app for budgeting and tracking personal investments, with an LLM assistant that answers from **your own data** (RAG).
+No backend, no build step, no dependencies.
 
 ## Run
-No build step. ES modules need an http origin (not `file://`):
 
-    cd finance-rag && python3 -m http.server 8080   # open http://localhost:8080
+ES modules need an http origin (not `file://`):
 
-Then Settings → paste an Anthropic API key (default model `claude-opus-5-5`, editable).
+    python3 -m http.server 8080      # then open http://localhost:8080
 
-## How it works
-- **Storage:** IndexedDB in your browser (transactions, budgets, holdings, notes). Export/restore JSON in Settings.
-- **Retrieval:** on each question, `js/rag.js` turns your data into text documents (rows, monthly and category totals, budgets, holdings, portfolio summary, note chunks), ranks them with BM25, and takes the top 12 plus a current-month overview. Aggregate documents exist so totals can be answered, not just row lookups.
-- **Generation:** only those snippets and the question go to `api.anthropic.com` (`js/llm.js`). Each answer shows the snippets it was given.
-- **Privacy:** no backend, no market-data calls; investment prices are entered by hand. The API key lives in localStorage and is sent directly from the browser, so use a spend-limited key on a personal machine.
+Open **Guide** in the app for a five-step walkthrough, or press **Load demo data** on the welcome screen
+(six months of spending, budgets, goals and a portfolio; removable in one click).
+To use the Assistant, add an Anthropic API key under Settings (default model `claude-opus-5-5`, editable).
 
-## Limits
-Retrieval is lexical (BM25), not embeddings. Information and analysis only, not financial advice.
+## Features
+
+- **Overview:** income / expenses / net, savings rate, 6-month trend chart, category donut, budget bars, portfolio mix, and locally computed **insights** (budget alerts, category jumps, recurring charges, concentration and stale-price warnings).
+- **Transactions:** manual entry, bank-CSV import (auto-detected columns, EU/US number formats, duplicate skipping), search, month/category filters, CSV export.
+- **Budgets, Goals** (monthly amount needed for a deadline), **Investments** (inline price updates, allocation chart), **Notes** (extra knowledge for the Assistant).
+- **Assistant:** example questions, **Preview retrieval** (see what would be sent, free), and a "snippets sent" list under every answer.
+- **Guide:** live setup checklist, how the RAG works, example questions, CSV format, privacy FAQ.
+- Light/dark theme, JSON backup/restore.
+
+## How the Assistant works
+
+1. `js/rag.js` turns your data into text snippets (transactions, monthly and category totals, budgets, subscriptions, goals, holdings, portfolio summary, note chunks).
+2. The question is matched with BM25 and the top 12 snippets are selected. Aggregates are pre-computed so totals come out right.
+3. Only those snippets, today's date and the question go to `api.anthropic.com` (`js/llm.js`) with your key, straight from the browser.
+
+## Privacy and limits
+
+Data lives in IndexedDB in your browser; the API key in localStorage. Use a spend-limited key on a personal device.
+Retrieval is lexical (BM25), not embeddings. Prices are entered by hand. Information and analysis only, not financial advice.
+
+## Tests
+
+    node test/unit.mjs
