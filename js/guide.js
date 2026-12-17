@@ -13,19 +13,19 @@ const step = (done, title, body, go, label) => `
     ${go ? `<button class="btn ${done ? 'secondary' : ''}" data-go="${go}">${label}</button>` : ''}</li>`;
 
 export function guideHTML(s) {
-  const done = [s.hasKey, s.nTx > 0, s.nBudgets > 0, s.nHold > 0, s.asked].filter(Boolean).length;
+  const done = [s.nTx > 0, s.nBudgets > 0, s.nHold > 0, s.asked].filter(Boolean).length;
   return `
   <header class="page"><h1>Guide</h1><p class="lede">Five minutes from empty to asking your money questions.</p></header>
 
   <section class="card">
-    <h2>Quick start <span class="pill">${done}/5 done</span></h2>
-    <div class="progress"><i style="width:${done * 20}%"></i></div>
+    <h2>Quick start <span class="pill">${done}/4 done</span></h2>
+    <div class="progress"><i style="width:${done * 25}%"></i></div>
     <ol class="steps">
       ${step(s.nTx > 0, '1 · Add some data', 'Fastest: load the demo dataset (six months of realistic spending, budgets, goals and a portfolio) and remove it later in one click. Or import your own bank CSV.', 'transactions', 'Go to Transactions')}
       ${step(s.nBudgets > 0, '2 · Set a few budgets', 'A monthly limit per category powers the progress bars and the “close to budget” warnings.', 'budgets', 'Go to Budgets')}
       ${step(s.nHold > 0, '3 · Add your holdings', 'Symbol, units, average cost and last price. Update prices inline whenever you like; nothing is fetched from the internet.', 'investments', 'Go to Investments')}
-      ${step(s.hasKey, '4 · Add your Anthropic API key', 'Stored only in this browser. It enables the Assistant.', 'settings', 'Open Settings')}
-      ${step(s.asked, '5 · Ask the Assistant', 'Try one of the example questions. Under every answer you can see exactly which snippets of your data were sent.', 'assistant', 'Open Assistant')}
+      ${step(s.asked, '4 · Ask the Assistant', 'Works right away, offline: it answers spending, budget, subscription, portfolio and goal questions from your data. Under every answer you can see what it was based on.', 'assistant', 'Open Assistant')}
+      ${step(s.hasKey, '5 · Optional: add an Anthropic API key', 'Unlocks open-ended questions answered by Claude. Stored only in this browser.', 'settings', 'Open Settings')}
     </ol>
     <p><button class="btn" data-act="demo-load">Load demo data</button> <button class="btn secondary" data-act="demo-remove">Remove demo data</button></p>
   </section>
@@ -82,7 +82,8 @@ export function guideHTML(s) {
 
   <section class="card">
     <h2>Privacy &amp; limits</h2>
-    <details><summary>What leaves my browser?</summary><p>Only when you press Ask: the retrieved snippets, today’s date and your question, sent directly to api.anthropic.com with your key. There is no other server and no market-data lookup.</p></details>
+    <details><summary>Offline mode or Claude?</summary><p>Offline mode answers a fixed set of question types (category spending, budgets, subscriptions, comparisons, portfolio, goals) with plain calculations: instant, free, and nothing leaves your browser. Claude handles open-ended questions and advice-style reasoning, using only the snippets retrieved from your data. Pick the mode at the top of the Assistant; Auto uses Claude when a key is set.</p></details>
+    <details><summary>What leaves my browser?</summary><p>In Claude mode, only when you press Ask: the retrieved snippets, today’s date and your question, sent directly to api.anthropic.com with your key. In offline mode nothing is sent anywhere. There is no other server and no market-data lookup.</p></details>
     <details><summary>Is my API key safe?</summary><p>It is kept in this browser’s localStorage and sent only to Anthropic. Anyone with access to this browser profile could read it, so use a key with a spend limit on a personal device and revoke it if in doubt.</p></details>
     <details><summary>Why is retrieval keyword-based?</summary><p>BM25 needs no model download and no extra service, and it works well on short financial snippets. It matches words, so “eating out” finds that category but “restaurants” may not. Totals are pre-computed as snippets so sums come out right.</p></details>
     <details><summary>Is this financial advice?</summary><p>No. It summarises and analyses your own numbers. For buy, sell or tax decisions, talk to a qualified professional. Investment prices are entered by hand and can be out of date.</p></details>

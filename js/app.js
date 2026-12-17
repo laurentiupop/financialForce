@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { parseCSV, rowsToTransactions } from './csv.js';
 import { buildDocs, overview, search } from './rag.js';
 import { ask } from './llm.js';
+import { localAnswer, HELP } from './local.js';
 import { donut, bars } from './charts.js';
 import { insights, monthTotals, lastMonths, shiftMonth } from './insights.js';
 import { generateDemo } from './demo.js';
@@ -13,7 +14,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const today = () => new Date().toISOString().slice(0, 10);
 
 // ---- settings & theme (localStorage, per browser)
-const DEFAULTS = { apiKey: '', model: 'claude-opus-5-5', currency: 'EUR' };
+const DEFAULTS = { apiKey: '', model: 'claude-opus-5-5', currency: 'EUR', mode: 'auto' };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
 const getSettings = () => { try { return { ...DEFAULTS, ...JSON.parse(lsGet('finrag-settings') || '{}') }; } catch { return { ...DEFAULTS }; } };
@@ -314,6 +315,8 @@ function notes(d) {
   on('#f', 'submit', async (e) => { e.preventDefault(); await db.put('notes', fd(e.target)); render(); });
 }
 
+const useAI = (s) => s.mode === 'ai' || (s.mode !== 'offline' && !!s.apiKey);
+
 // ---- Assistant (RAG)
 const EXAMPLES = [
   'How much did I spend on groceries last month?',
@@ -326,14 +329,20 @@ const EXAMPLES = [
 function assistant(d) {
   const s = getSettings();
   $view.innerHTML = head('Assistant', 'Ask in plain words. Answers come only from your own data.') + `
+    <div class="toolbar"><label>Answer mode <select id="mode">
+        <option value="auto" ${s.mode === 'auto' ? 'selected' : ''}>Auto (Claude if a key is set, else offline)</option>
+        <option value="ai" ${s.mode === 'ai' ? 'selected' : ''}>Claude (needs API key)</option>
+        <option value="offline" ${s.mode === 'offline' ? 'selected' : ''}>Offline (local, no network)</option></select></label>
+      <span class="muted">Now: ${useAI(s) ? 'Claude' : 'offline'}</span></div>
     <div class="chips">${EXAMPLES.map((q) => `<button class="chip" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <div class="chat" id="chat">${chat.map((m) => `<div class="msg ${m.role === 'user' ? 'user' : 'bot'} ${m.error ? 'err' : ''}">${esc(m.content)}${m.sources ? `<details><summary>${m.sources.length} snippets sent to the model</summary>${m.sources.map((x) => `<div>• ${esc(x)}</div>`).join('')}</details>` : ''}</div>`).join('')}</div>
+    <div class="chat" id="chat">${chat.map((m) => `<div class="msg ${m.role === 'user' ? 'user' : 'bot'} ${m.error ? 'err' : ''}">${esc(m.content)}${m.offline ? '<div class="muted">answered offline, nothing left your browser</div>' : ''}${m.sources ? `<details><summary>${m.sources.length} ${m.offline ? 'transactions behind this answer' : 'snippets sent to the model'}</summary>${m.sources.map((x) => `<div>• ${esc(x)}</div>`).join('')}</details>` : ''}</div>`).join('')}</div>
     <form class="ask" id="f"><input name="q" placeholder="Ask about your budget or investments…" autocomplete="off" required>
       <button type="button" class="btn secondary" id="pv">Preview retrieval</button><button class="btn" id="go">Ask</button></form>
     <div class="preview" id="preview"></div>
-    ${s.apiKey ? '' : '<p class="muted">Add your Anthropic API key in <a href="#" data-go="settings" style="color:var(--accent)">Settings</a> to enable answers. Preview works without one.</p>'}
+    ${s.apiKey ? '' : '<p class="muted">No API key, so common questions are answered offline. Add a key in <a href="#" data-go="settings" style="color:var(--accent)">Settings</a> for open-ended answers from Claude.</p>'}
     ${d.transactions.length || d.holdings.length ? '' : '<p class="muted">No data yet. <a href="#" data-act="demo-load" style="color:var(--accent)">Load the demo</a> to try it.</p>'}`;
   const $chat = $view.querySelector('#chat');
+  on('#mode', 'change', (e) => { saveSettings({ ...getSettings(), mode: e.target.value }); render(); });
   const retrieve = (q) => search(buildDocs(d, s.currency), q, 12).map((x) => x.text);
   on('#pv', 'click', () => {
     const q = $view.querySelector('input[name=q]').value.trim();
@@ -349,6 +358,12 @@ function assistant(d) {
     btn.disabled = true; btn.textContent = '…';
     chat.push({ role: 'user', content: q });
     try {
+      if (!useAI(s)) {
+        const r = localAnswer(q, d, money);
+        chat.push({ role: 'assistant', content: r ? r.text : HELP, sources: r?.sources?.length ? r.sources : null, offline: true });
+        render();
+        return;
+      }
       const hits = retrieve(q);
       const answer = await ask({
         apiKey: s.apiKey, model: s.model, question: q,
@@ -392,7 +407,7 @@ function settings(d) {
   on('#f', 'submit', (e) => {
     e.preventDefault();
     const v = fd(e.target);
-    saveSettings({ apiKey: v.apiKey.trim(), model: v.model.trim() || DEFAULTS.model, currency: (v.currency.trim() || 'EUR').toUpperCase() });
+    saveSettings({ ...s, apiKey: v.apiKey.trim(), model: v.model.trim() || DEFAULTS.model, currency: (v.currency.trim() || 'EUR').toUpperCase() });
     render();
   });
   on('#exp', 'click', async () => download(`ledgerlight-backup-${today()}.json`, JSON.stringify(await db.exportAll(), null, 1), 'application/json'));
