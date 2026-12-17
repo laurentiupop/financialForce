@@ -3,6 +3,50 @@
 A browser app for budgeting and tracking personal investments, with an LLM assistant that answers from **your own data** (RAG).
 No backend, no build step, no dependencies.
 
+## Screenshots
+
+All screenshots use the built-in demo data (Overview → **Load demo data**).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/overview-light.png" alt="Overview in the light theme: income, expenses, net and portfolio stats, insights, 6-month chart, spending donut, budget bars and portfolio mix"></td>
+    <td width="50%"><img src="docs/screenshots/overview-dark.png" alt="The same overview in the dark theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Overview</b>: stats, locally computed insights, trend chart, budgets, portfolio mix (light)</td>
+    <td align="center"><b>Dark theme</b>: follows the system setting, or toggle it in the sidebar</td>
+  </tr>
+</table>
+
+### Assistant, answering offline
+
+Common questions are answered locally with no API key and nothing leaving the browser. Each answer can show the transactions behind it. Add a key for open-ended questions answered by Claude.
+
+<img src="docs/screenshots/assistant-offline.png" width="760" alt="Assistant answering questions about groceries, budgets and recurring subscriptions in offline mode">
+
+### Importing a bank statement
+
+A raw bank export with preamble lines, `DD.MM.YYYY` dates, Debit/Credit columns and no categories is parsed, and categories are guessed from the descriptions.
+
+<img src="docs/screenshots/import-statement.png" width="760" alt="Transactions page after importing the EU sample statement, with categories assigned automatically">
+
+### More
+
+<table>
+  <tr>
+    <td width="40%"><img src="docs/screenshots/investments.png" alt="Investments: value, cost basis, P/L, holdings table with editable prices and allocation chart"></td>
+    <td width="40%"><img src="docs/screenshots/guide.png" alt="Guide page with a live setup checklist and an explanation of how the retrieval works"></td>
+    <td width="20%"><img src="docs/screenshots/mobile-overview.png" alt="Overview on a phone-sized screen"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Investments</b>: edit prices inline</td>
+    <td align="center"><b>Guide</b>: checklist and how it works</td>
+    <td align="center"><b>Mobile</b></td>
+  </tr>
+</table>
+
+To regenerate them: `python3 -m http.server 8080 &`, `npm i playwright-core`, then `node scripts/screenshots.mjs`.
+
 ## Run
 
 ES modules need an http origin (not `file://`):
