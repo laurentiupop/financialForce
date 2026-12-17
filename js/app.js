@@ -6,6 +6,7 @@ import { localAnswer, HELP } from './local.js';
 import { donut, bars } from './charts.js';
 import { insights, monthTotals, lastMonths, shiftMonth } from './insights.js';
 import { generateDemo } from './demo.js';
+import { bankStatement } from './samples.js';
 import { guideHTML, SAMPLE_CSV } from './guide.js';
 
 const $view = document.getElementById('view');
@@ -88,6 +89,19 @@ async function removeDemo() {
   render();
 }
 
+// ---- CSV / bank-statement import (shared by file picker and sample buttons)
+async function importText(text, demo = false) {
+  try {
+    const { transactions: tx, skipped, categorised } = rowsToTransactions(parseCSV(text));
+    const key = (t) => `${t.date}|${t.description}|${t.amount}`;
+    const have = new Set((await db.all('transactions')).map(key));
+    const fresh = tx.filter((t) => !have.has(key(t))).map((t) => (demo ? { ...t, demo: true } : t)); // sample imports are removable with the demo data
+    await db.bulkAdd('transactions', fresh);
+    alert(`Imported ${fresh.length} transactions (${categorised} auto-categorised, ${tx.length - fresh.length} duplicates and ${skipped} unreadable rows skipped).`);
+    tab = 'transactions'; render();
+  } catch (err) { alert(err.message); }
+}
+
 // ---- global click delegate: delete, jump-to-tab, actions, example prompts
 $view.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-del],[data-go],[data-act],[data-ask]');
@@ -99,6 +113,8 @@ $view.addEventListener('click', async (e) => {
   else if (act === 'demo-load') loadDemo();
   else if (act === 'demo-remove') removeDemo();
   else if (act === 'sample') download('sample.csv', SAMPLE_CSV, 'text/csv');
+  else if (act === 'stmt-eu' || act === 'stmt-us') download(`bank-statement-${act.slice(5)}.csv`, bankStatement(act.slice(5)), 'text/csv');
+  else if (act === 'import-eu' || act === 'import-us') importText(bankStatement(act.slice(7)), true);
   else if (prompt) { const i = $view.querySelector('input[name=q]'); if (i) { i.value = prompt; i.focus(); } }
 });
 $view.addEventListener('change', async (e) => {
@@ -192,9 +208,14 @@ function transactions(d) {
         <label>Category <input name="category" list="cats" value="Uncategorized"></label>
         <datalist id="cats">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
         <button class="btn">Add</button></form></div>
-    <div class="card"><h2>Import CSV</h2>
-      <p class="muted">Date, Description, Amount (or Debit/Credit), Category. Parsed locally. <a href="#" data-act="sample" style="color:var(--accent)">Download a sample</a> · <a href="#" data-go="guide" style="color:var(--accent)">format details</a></p>
-      <input type="file" id="csv" accept=".csv,text/csv"> <span id="msg" class="muted"></span></div>
+    <div class="card"><h2>Import a bank statement</h2>
+      <p class="muted">Export a CSV from your online banking and pick it here. It is parsed in your browser: preamble lines, EU or US dates and number formats, Debit/Credit columns and missing categories (guessed from the description) are all handled. Re-importing skips what you already have.</p>
+      <input type="file" id="csv" accept=".csv,text/csv,.txt">
+      <p class="muted" style="margin-top:12px">No statement handy? Try a sample (about 3 months of realistic bank lines):
+        <button class="btn secondary" data-act="import-eu">Import EU sample</button>
+        <button class="btn secondary" data-act="import-us">Import US sample</button>
+        <a href="#" data-act="stmt-eu" style="color:var(--accent)">download EU</a> · <a href="#" data-act="stmt-us" style="color:var(--accent)">download US</a> ·
+        <a href="#" data-act="sample" style="color:var(--accent)">minimal CSV</a> · <a href="#" data-go="guide" style="color:var(--accent)">format details</a></p></div>
     <div class="card"><div class="toolbar">
         <label class="grow">Search <input id="q" placeholder="description or category" value="${esc(txf.q)}"></label>
         <label>Month <input type="month" id="fm" value="${esc(txf.month)}"></label>
@@ -216,18 +237,7 @@ function transactions(d) {
     await db.put('transactions', { date: v.date, description: v.description, amount: parseFloat(v.amount), category: v.category.trim() || 'Uncategorized' });
     render();
   });
-  on('#csv', 'change', async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    try {
-      const { transactions: tx, skipped } = rowsToTransactions(parseCSV(await f.text()));
-      const have = new Set(d.transactions.map((t) => `${t.date}|${t.description}|${t.amount}`));
-      const fresh = tx.filter((t) => !have.has(`${t.date}|${t.description}|${t.amount}`));
-      await db.bulkAdd('transactions', fresh);
-      alert(`Imported ${fresh.length} transactions (${tx.length - fresh.length} duplicates and ${skipped} unreadable rows skipped).`);
-      render();
-    } catch (err) { $view.querySelector('#msg').textContent = err.message; }
-  });
+  on('#csv', 'change', async (e) => { const f = e.target.files[0]; if (f) importText(await f.text()); });
 }
 
 // ---- Budgets

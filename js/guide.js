@@ -63,10 +63,28 @@ export function guideHTML(s) {
   </section>
 
   <section class="card">
-    <h2>Importing a bank CSV</h2>
-    <p>Headers are detected automatically (English names; semicolon, comma or tab separated; <code>1.234,56</code> and <code>1,234.56</code> both work; <code>31.12.2026</code> and <code>2026-12-31</code> dates). Negative amounts are expenses. You can also use separate Debit and Credit columns. Rows you have already imported are skipped.</p>
-    <pre>${SAMPLE_CSV.trim()}</pre>
-    <p><button class="btn secondary" data-act="sample">Download sample.csv</button></p>
+    <h2>Importing a bank statement</h2>
+    <p>Export a CSV from your online banking and choose it under Transactions. The importer copes with what real banks produce:</p>
+    <ul>
+      <li>lines above the table (account holder, IBAN, period), found automatically;</li>
+      <li>semicolon, comma or tab separators; <code>1.234,56</code> and <code>1,234.56</code> numbers; <code>31.12.2026</code>, <code>2026-12-31</code> and US <code>12/31/2026</code> dates;</li>
+      <li>one signed Amount column, or separate Debit and Credit columns; Balance and Value-date columns are ignored;</li>
+      <li>no Category column: categories are guessed from the description (Groceries, Transport, Subscriptions, Utilities and so on); anything unknown becomes Uncategorized, which you can see in the filters;</li>
+      <li>re-importing the same file adds nothing twice.</li>
+    </ul>
+    <p>Two realistic samples are included so you can try it right now. Both are generated to end today.</p>
+    <p><button class="btn" data-act="import-eu">Import EU sample</button> <button class="btn" data-act="import-us">Import US sample</button>
+      <button class="btn secondary" data-act="stmt-eu">Download EU sample</button> <button class="btn secondary" data-act="stmt-us">Download US sample</button></p>
+    <details><summary>See what the EU sample looks like</summary><pre>Account holder;A. EXAMPLE (SAMPLE DATA)
+IBAN;DE00 0000 0000 0000 0000 00
+Period;01.10.2026 - 17.12.2026
+
+Booking date;Value date;Transaction details;Debit;Credit;Balance
+01.10.2026;01.10.2026;SALARY ACME GMBH;;3.200,00;5.600,00
+02.10.2026;02.10.2026;STANDING ORDER RENT;950,00;;4.650,00
+03.10.2026;03.10.2026;DIRECT DEBIT FITLIFE GYM;29,90;;4.620,10</pre></details>
+    <details><summary>Or the simplest possible file</summary><pre>${SAMPLE_CSV.trim()}</pre>
+    <p><button class="btn secondary" data-act="sample">Download sample.csv</button></p></details>
   </section>
 
   <section class="card">

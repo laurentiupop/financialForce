@@ -38,6 +38,9 @@ export function recurring(transactions) {
   for (const list of groups.values()) {
     const months = new Set(list.map((t) => monthOf(t.date)));
     if (months.size < 3 || list.length > months.size * 1.5) continue;
+    // monthly cadence only: consecutive occurrences at most 2 months apart (quarterly bills are not "monthly")
+    const idx = [...months].map((m) => +m.slice(0, 4) * 12 + +m.slice(5, 7)).sort((a, b) => a - b);
+    if (idx.some((v, i) => i && v - idx[i - 1] > 2)) continue;
     const amts = list.map((t) => -t.amount);
     const avg = amts.reduce((a, b) => a + b, 0) / amts.length;
     if (amts.every((a) => Math.abs(a - avg) / avg <= 0.1)) {
